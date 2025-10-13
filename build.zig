@@ -3,10 +3,10 @@ const std = @import("std");
 const targets: []const std.Target.Query = &.{
 	// NB: some of these targets don't build yet in Cubyz, but are
 	// included for completion's sake
-	.{ .cpu_arch = .aarch64, .os_tag = .macos },
+	// .{ .cpu_arch = .aarch64, .os_tag = .macos },
 	.{ .cpu_arch = .aarch64, .os_tag = .linux },
 	.{ .cpu_arch = .aarch64, .os_tag = .windows },
-	.{ .cpu_arch = .x86_64, .os_tag = .macos },
+	// .{ .cpu_arch = .x86_64, .os_tag = .macos },
 	.{ .cpu_arch = .x86_64, .os_tag = .linux },
 	.{ .cpu_arch = .x86_64, .os_tag = .windows },
 };
