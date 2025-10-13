@@ -149,7 +149,16 @@ pub inline fn makeCubyzLibs(b: *std.Build, step: *std.Build.Step, name: []const 
 		.target = target,
 		.optimize = optimize,
 	});
-
+	const wasmer_dep_name = b.fmt("wasmer-{s}-{s}", .{@tagName(target.result.os.tag), @tagName(target.result.cpu.arch)});
+	const wasmer_dep = b.dependency(wasmer_dep_name, .{});
+	const wasmer_path = wasmer_dep.path(".");
+	c_lib.addLibraryPath(wasmer_path.path(b, "lib"));
+	c_lib.installHeader(wasmer_path.path(b, "include/wasm.h"), "wasmer/wasm.h");
+	c_lib.installHeader(wasmer_path.path(b, "include/wasmer.h"), "wasmer/wasmer.h");
+	c_lib.installHeader(wasmer_path.path(b, "include/wasmer_wasm.h"), "wasmer/wasmer_wasm.h");
+	c_lib.root_module.linkSystemLibrary("wasmer", .{
+		.preferred_link_mode = .static,
+	});
 	c_lib.addAfterIncludePath(b.path("include"));
 	c_lib.installHeader(b.path("include/glad/gl.h"), "glad/gl.h");
 	c_lib.installHeader(b.path("include/glad/vulkan.h"), "glad/vulkan.h");
