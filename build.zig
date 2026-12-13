@@ -912,10 +912,6 @@ pub fn addWasmMicroRuntime(
 		.flags = c_flags,
 		.root = root
 	});
-
-	if (target.result.os.tag == .windows) {
-		c_lib.root_module.linkSystemLibrary("pathcch", .{});
-	}
 }
 
 pub inline fn addHeaderOnlyLibs(b: *std.Build, c_lib: *std.Build.Step.Compile, flags: []const []const u8) void {
