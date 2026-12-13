@@ -756,36 +756,49 @@ pub fn addWasmMicroRuntime(
 
 	const triple = target.result.zigTriple(b.allocator) catch @panic("OOM");
 
-    const cmake_build_dir = b.pathJoin(&.{
-		b.cache_root.path.?,
-		b.fmt("cmake_build-{s}", .{triple}),
-	});
+    const cmake_build_dir = b.cache_root.join(b.allocator, &.{ b.fmt("cmake_build-{s}", .{triple}) });
+	const cmake_install_dir = b.cache_root.join(b.allocator, &.{ b.fmt("cmake_install-{s}", .{triple}) });
 
-	const cmake_install_dir = b.pathJoin(&.{
-		b.cache_root.path.?,
-		b.fmt("cmake_install-{s}", .{triple}),
-	});
+	const system_name = switch (target.result.os.tag) {
+		.windows => "Windows",
+		.linux => "Linux",
+		.macos => "Darwin",
+    	.freebsd => "FreeBSD",
+		.freestanding => "Generic",
+		else => @tagName(target.result.os.tag),
+	};
+
+	const wamr_platform = switch (target.result.os.tag) {
+		.windows => "windows",
+		.linux => "linux",
+		.macos => "darwin",
+		else => @tagName(target.result.os.tag),
+	};
+	const wamr_target = switch (target.result.cpu.arch) {
+		.x86_64 => "X86_64",
+		.x86 => "X86_32",
+		.aarch64 => "AARCH64",
+		.arm => "ARM",
+		.riscv64 => "RISCV64",
+		.riscv32 => "RISCV32",
+		else => @tagName(target.result.cpu.arch),
+	};
 
 	const cmake_app = try b.findProgram(&.{"cmake"}, &.{});
     var cmake_config = b.addSystemCommand(&.{cmake_app});
     cmake_config.addPrefixedDirectoryArg("-S", root);
 	cmake_config.addArgs(&.{
 		"-B", cmake_build_dir,
+		"-G", "Ninja",
 		"-DCMAKE_BUILD_TYPE=Release",
         "-DBUILD_SHARED_LIBS=OFF",
 		b.fmt("-DCMAKE_INSTALL_PREFIX={s}", .{cmake_install_dir}),
-		b.fmt("-DCMAKE_C_COMPILER=zig;cc;-target;{s}", .{triple}),
-		b.fmt("-DCMAKE_CXX_COMPILER=zig;c++;-target;{s}", .{triple}),
-		b.fmt("-DCMAKE_SYSTEM_NAME={s}", .{
-			switch (target.result.os.tag) {
-				.windows => "Windows",
-				.linux => "Linux",
-				.macos => "Darwin",
-				.freebsd => "FreeBSD",
-				else => @panic("Unsupported CMake target"),
-			},
-		}),
-		b.fmt("-DCMAKE_SYSTEM_PROCESSOR={s}", .{@tagName(target.result.cpu.arch)}),
+		b.fmt("-DCMAKE_C_COMPILER={s}", .{b.graph.zig_exe}),
+		b.fmt("-DCMAKE_CXX_COMPILER={s}", .{b.graph.zig_exe}),
+		b.fmt("-DCMAKE_C_COMPILER_ARG1=cc -target {s}", .{triple}),
+		b.fmt("-DCMAKE_CXX_COMPILER_ARG1=c++ -target {s}", .{triple}),
+		b.fmt("-DCMAKE_SYSTEM_NAME={s}", .{system_name}),
+		b.fmt("-DCMAKE_SYSTEM_PROCESSOR={s}", .{wamr_target}),
 
 		"-DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY",
 
@@ -801,6 +814,8 @@ pub fn addWasmMicroRuntime(
 		"-DWAMR_BUILD_STRINGREF=0",
 		"-DWAMR_BUILD_REF_TYPES=1",
 		"-DWAMR_DISABLE_HW_BOUND_CHECK=1",
+		b.fmt("-DWAMR_BUILD_PLATFORM={s}", .{wamr_platform}),
+		b.fmt("-DWAMR_BUILD_TARGET={s}", .{wamr_target}),
 		// "-DBH_MALLOC=wasm_runtime_malloc",
 		// "-DBH_FREE=wasm_runtime_free",
 	});
