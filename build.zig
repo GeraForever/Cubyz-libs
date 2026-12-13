@@ -754,7 +754,15 @@ pub fn addWasmMicroRuntime(
 
 	const wasm_export_h = wamr.path("core/iwasm/include/wasm_export.h").getPath(b);
 
-	const c_flags = std.mem.concat(b.allocator, []const u8, &.{&.{"-std=c23", "-fno-strict-aliasing", "-include", wasm_export_h}, flags}) catch unreachable;
+	const linux_flags: []const []const u8 = if (target.result.os.tag == .linux)
+		&.{
+			"-D_GNU_SOURCE",
+			"-D_DEFAULT_SOURCE",
+			"-D_POSIX_C_SOURCE=200809L",
+		}
+	else
+		&.{};
+	const c_flags = std.mem.concat(b.allocator, []const u8, &.{&.{"-std=c23", "-fno-strict-aliasing", "-include", wasm_export_h}, linux_flags, flags}) catch unreachable;
 
 	c_lib.installHeadersDirectory(root.path(b, "iwasm/include"), "wasm", .{});
 
@@ -795,24 +803,21 @@ pub fn addWasmMicroRuntime(
 	c_lib.root_module.addCMacro("BH_MALLOC", "wasm_runtime_malloc");
 	c_lib.root_module.addCMacro("BH_FREE", "wasm_runtime_free");
 
-	c_lib.root_module.addAssemblyFile(root.path(b, switch (target.result.cpu.arch) {
-		.x86_64 => switch (target.result.os.tag) {
-			.windows => switch (target.result.abi) {
-				.gnu => "iwasm/common/arch/invokeNative_mingw_x64_simd.s",
-				else => "iwasm/common/arch/invokeNative_em64_simd.asm",
+	if (target.result.cpu.arch == .aarch64 and target.result.os.tag == .windows) {
+		c_lib.root_module.addAssemblyFile(b.path("lib/invokeNative_armasm64_simd.s"));
+	} else {
+		c_lib.root_module.addAssemblyFile(root.path(b, switch (target.result.cpu.arch) {
+			.x86_64 => switch (target.result.os.tag) {
+				.windows => switch (target.result.abi) {
+					.gnu => "iwasm/common/arch/invokeNative_mingw_x64_simd.s",
+					else => "iwasm/common/arch/invokeNative_em64_simd.asm",
+				},
+				else => "iwasm/common/arch/invokeNative_em64_simd.s",
 			},
-			else => "iwasm/common/arch/invokeNative_em64_simd.s",
-		},
-		.aarch64 => switch (target.result.os.tag) {
-			.windows => switch (target.result.abi) {
-				.msvc => "iwasm/common/arch/invokeNative_armasm64_simd.asm",
-				.gnu => "iwasm/common/arch/invokeNative_aarch64_simd.s",
-				else => @panic("Unsupported Windows AArch64 ABI for WAMR"),
-			},
-			else => "iwasm/common/arch/invokeNative_aarch64_simd.s",
-		},
-		else => @panic("Unsupported WAMR native invocation architecture"),
-	}));
+			.aarch64 => "iwasm/common/arch/invokeNative_aarch64_simd.s",
+			else => @panic("Unsupported WAMR native invocation architecture"),
+		}));
+	}
 
 	c_lib.root_module.addCSourceFiles(.{
 		.files = &[_][]const u8{
