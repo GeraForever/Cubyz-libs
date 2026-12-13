@@ -805,6 +805,15 @@ pub fn addWasmMicroRuntime(
 		// "-DBH_FREE=wasm_runtime_free",
 	});
 
+	if (target.result.os.tag == .macos) {
+		const compat_path = b.path("compat/macos").getPath(b);
+
+		cmake_config.addArg(b.fmt(
+			"-DCMAKE_C_FLAGS=-I{s}",
+			.{compat_path},
+		));
+	}
+
     const cpu_count = b.fmt("{}", .{std.Thread.getCpuCount() catch 1});
 
     const cmake_build = b.addSystemCommand(&.{
