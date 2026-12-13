@@ -743,6 +743,164 @@ pub fn addFileDialog(b: *std.Build, c_lib: *std.Build.Step.Compile, flags: []con
 	c_lib.root_module.addCSourceFile(.{.file = tinyfiledialogs.path("tinyfiledialogs.c"), .flags = flags});
 }
 
+pub fn addWasmMicroRuntime(
+    b: *std.Build,
+    c_lib: *std.Build.Step.Compile,
+    target: std.Build.ResolvedTarget,
+    flags: []const []const u8,
+) void {
+	const wamr = b.dependency("wasm-micro-runtime", .{});
+    const root = wamr.path("core");
+
+	const wasm_export_h = wamr.path("core/iwasm/include/wasm_export.h").getPath(b);
+
+	const c_flags = std.mem.concat(b.allocator, []const u8, &.{&.{"-std=c23", "-fno-strict-aliasing", "-include", wasm_export_h}, flags}) catch unreachable;
+
+    c_lib.root_module.addIncludePath(root.path(b, "iwasm/include"));
+
+    c_lib.root_module.addIncludePath(root.path(b, "shared"));
+    c_lib.root_module.addIncludePath(root.path(b, "shared/platform/include"));
+    c_lib.root_module.addIncludePath(root.path(b, "shared/platform/common/libc-util"));
+    c_lib.root_module.addIncludePath(root.path(b, "shared/utils"));
+    c_lib.root_module.addIncludePath(root.path(b, "shared/utils/uncommon"));
+    c_lib.root_module.addIncludePath(root.path(b, "shared/mem-alloc"));
+    c_lib.root_module.addIncludePath(root.path(b, "iwasm/common"));
+    c_lib.root_module.addIncludePath(root.path(b, "iwasm/interpreter"));
+    c_lib.root_module.addIncludePath(root.path(b, "iwasm/libraries/libc-builtin"));
+    c_lib.root_module.addIncludePath(root.path(b, "iwasm/libraries/libc-wasi/sandboxed-system-primitives/include"));
+    c_lib.root_module.addIncludePath(root.path(b, "iwasm/libraries/libc-wasi/sandboxed-system-primitives/src"));
+	c_lib.root_module.addIncludePath(root.path(b, switch (target.result.os.tag) {
+		.windows => "shared/platform/windows",
+		.linux => "shared/platform/linux",
+		.macos, .ios => "shared/platform/darwin",
+		.freebsd => "shared/platform/freebsd",
+		.openbsd, .dragonfly => "shared/platform/freebsd",
+		else => @panic("Unsupported WAMR platform")
+	}));
+
+	c_lib.root_module.addCMacro("WASM_ENABLE_INTERP", "1");
+	c_lib.root_module.addCMacro("WASM_ENABLE_FAST_INTERP", "1");
+	c_lib.root_module.addCMacro("WASM_ENABLE_AOT", "0");
+	c_lib.root_module.addCMacro("WASM_ENABLE_JIT", "0");
+	c_lib.root_module.addCMacro("WASM_ENABLE_LIBC_BUILTIN", "1");
+	c_lib.root_module.addCMacro("WASM_ENABLE_LIBC_WASI", "1");
+	c_lib.root_module.addCMacro("WASM_ENABLE_MODULE_INST_CONTEXT", "1");
+	c_lib.root_module.addCMacro("WASM_ENABLE_SIMD", "1");
+	c_lib.root_module.addCMacro("WASM_ENABLE_GC", "0");
+	c_lib.root_module.addCMacro("WASM_ENABLE_STRINGREF", "0");
+	c_lib.root_module.addCMacro("WASM_ENABLE_REF_TYPES", "1");
+	c_lib.root_module.addCMacro("WASM_DISABLE_HW_BOUND_CHECK", "1");
+	c_lib.root_module.addCMacro("BH_MALLOC", "wasm_runtime_malloc");
+	c_lib.root_module.addCMacro("BH_FREE", "wasm_runtime_free");
+
+	c_lib.root_module.addAssemblyFile(root.path(b, switch (target.result.cpu.arch) {
+		.x86_64 => switch (target.result.os.tag) {
+			.windows => switch (target.result.abi) {
+				.gnu => "iwasm/common/arch/invokeNative_mingw_x64_simd.s",
+				else => "iwasm/common/arch/invokeNative_em64_simd.asm",
+			},
+			else => "iwasm/common/arch/invokeNative_em64_simd.s",
+		},
+		.aarch64 => switch (target.result.os.tag) {
+			.windows => switch (target.result.abi) {
+				.msvc => "iwasm/common/arch/invokeNative_armasm64_simd.asm",
+				.gnu => "iwasm/common/arch/invokeNative_aarch64_simd.s",
+				else => @panic("Unsupported Windows AArch64 ABI for WAMR"),
+			},
+			else => "iwasm/common/arch/invokeNative_aarch64_simd.s",
+		},
+		else => @panic("Unsupported WAMR native invocation architecture"),
+	}));
+
+	c_lib.root_module.addCSourceFiles(.{
+		.files = &[_][]const u8{
+			"iwasm/common/wasm_application.c",
+			"iwasm/common/wasm_blocking_op.c",
+			"iwasm/common/wasm_c_api.c",
+			"iwasm/common/wasm_exec_env.c",
+			"iwasm/common/wasm_loader_common.c",
+			"iwasm/common/wasm_memory.c",
+			"iwasm/common/wasm_native.c",
+			"iwasm/common/wasm_runtime_common.c",
+			"iwasm/common/wasm_shared_memory.c",
+			"iwasm/interpreter/wasm_interp_fast.c",
+			"iwasm/interpreter/wasm_loader.c",
+			"iwasm/interpreter/wasm_runtime.c",
+			"iwasm/libraries/libc-builtin/libc_builtin_wrapper.c",
+			"iwasm/libraries/libc-wasi/libc_wasi_wrapper.c",
+			"iwasm/libraries/libc-wasi/sandboxed-system-primitives/src/blocking_op.c",
+			"iwasm/libraries/libc-wasi/sandboxed-system-primitives/src/posix.c",
+			"iwasm/libraries/libc-wasi/sandboxed-system-primitives/src/random.c",
+			"iwasm/libraries/libc-wasi/sandboxed-system-primitives/src/str.c",
+			"shared/mem-alloc/ems/ems_alloc.c",
+			"shared/mem-alloc/ems/ems_gc.c",
+			"shared/mem-alloc/ems/ems_hmu.c",
+			"shared/mem-alloc/ems/ems_kfc.c",
+			"shared/mem-alloc/mem_alloc.c",
+			"shared/utils/bh_assert.c",
+			"shared/utils/bh_bitmap.c",
+			"shared/utils/bh_common.c",
+			"shared/utils/bh_hashmap.c",
+			"shared/utils/bh_leb128.c",
+			"shared/utils/bh_list.c",
+			"shared/utils/bh_log.c",
+			"shared/utils/bh_queue.c",
+			"shared/utils/bh_vector.c",
+			"shared/utils/runtime_timer.c",
+			"shared/utils/uncommon/bh_getopt.c",
+			"shared/utils/uncommon/bh_read_file.c",
+		},
+		.language = .c,
+		.flags = c_flags,
+		.root = root
+	});
+
+	const posix_platform_files = [_][]const u8{
+		"shared/platform/common/libc-util/libc_errno.c",
+		"shared/platform/common/posix/posix_blocking_op.c",
+		"shared/platform/common/posix/posix_clock.c",
+		"shared/platform/common/posix/posix_file.c",
+		"shared/platform/common/posix/posix_malloc.c",
+		"shared/platform/common/posix/posix_memmap.c",
+		"shared/platform/common/posix/posix_sleep.c",
+		"shared/platform/common/posix/posix_socket.c",
+		"shared/platform/common/posix/posix_thread.c",
+		"shared/platform/common/posix/posix_time.c",
+	};
+
+	c_lib.root_module.addCSourceFiles(.{
+		.files = switch (target.result.os.tag) {
+			.windows => &.{
+				"shared/platform/windows/platform_init.c",
+				"shared/platform/windows/win_clock.c",
+				"shared/platform/windows/win_file.c",
+				"shared/platform/windows/win_malloc.c",
+				"shared/platform/windows/win_memmap.c",
+				"shared/platform/windows/win_socket.c",
+				"shared/platform/windows/win_thread.c",
+				"shared/platform/windows/win_time.c",
+				"shared/platform/windows/win_util.c",
+			},
+			.linux => &(.{
+				"shared/platform/linux/platform_init.c",
+			} ++ posix_platform_files),
+			.macos, .ios => &(.{
+				"shared/platform/darwin/platform_init.c",
+			} ++ posix_platform_files),
+			.freebsd => &(.{
+				"shared/platform/freebsd/platform_init.c"
+			} ++ posix_platform_files),
+			.openbsd, .dragonfly => &(.{
+				"shared/platform/freebsd/platform_init.c",
+			} ++ posix_platform_files),
+			else => @panic("Unsupported WAMR platform")
+		},
+		.language = .c,
+		.flags = c_flags,
+		.root = root
+	});
+}
+
 pub inline fn addHeaderOnlyLibs(b: *std.Build, c_lib: *std.Build.Step.Compile, flags: []const []const u8) void {
 	const cgltf = b.dependency("cgltf", .{});
 	const stb = b.dependency("stb", .{});
@@ -801,6 +959,7 @@ pub inline fn makeCubyzLibs(b: *std.Build, step: *std.Build.Step, name: []const 
 	try addGLFWSources(b, c_lib, target, flags);
 	addMbedTls(b, c_lib, flags);
 	addFileDialog(b, c_lib, flags);
+	addWasmMicroRuntime(b, c_lib, target, flags);
 	c_lib.root_module.addCSourceFile(.{.file = b.path("lib/gl.c"), .flags = flags});
 
 	// NOTE(blackedout): See the above glad comment
