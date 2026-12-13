@@ -860,6 +860,7 @@ pub fn addWasmMicroRuntime(
 			"shared/utils/runtime_timer.c",
 			"shared/utils/uncommon/bh_getopt.c",
 			"shared/utils/uncommon/bh_read_file.c",
+			"shared/platform/common/libc-util/libc_errno.c",
 		},
 		.language = .c,
 		.flags = c_flags,
@@ -867,7 +868,6 @@ pub fn addWasmMicroRuntime(
 	});
 
 	const posix_platform_files = [_][]const u8{
-		"shared/platform/common/libc-util/libc_errno.c",
 		"shared/platform/common/posix/posix_blocking_op.c",
 		"shared/platform/common/posix/posix_clock.c",
 		"shared/platform/common/posix/posix_file.c",
@@ -891,6 +891,8 @@ pub fn addWasmMicroRuntime(
 				"shared/platform/windows/win_thread.c",
 				"shared/platform/windows/win_time.c",
 				"shared/platform/windows/win_util.c",
+				"shared/platform/common/memory/mremap.c",
+				"shared/platform/common/libc-util/libc_errno.c",
 			},
 			.linux => &(.{
 				"shared/platform/linux/platform_init.c",
@@ -910,6 +912,10 @@ pub fn addWasmMicroRuntime(
 		.flags = c_flags,
 		.root = root
 	});
+
+	if (target.result.os.tag == .windows) {
+		c_lib.root_module.linkSystemLibrary("pathcch", .{});
+	}
 }
 
 pub inline fn addHeaderOnlyLibs(b: *std.Build, c_lib: *std.Build.Step.Compile, flags: []const []const u8) void {
