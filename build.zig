@@ -803,6 +803,10 @@ pub fn addWasmMicroRuntime(
 	c_lib.root_module.addCMacro("BH_MALLOC", "wasm_runtime_malloc");
 	c_lib.root_module.addCMacro("BH_FREE", "wasm_runtime_free");
 
+	if (target.result.os.tag == .macos or target.result.os.tag == .ios) {
+		c_lib.root_module.addCMacro("BH_PLATFORM_DARWIN", "1");
+	}
+
 	if (target.result.cpu.arch == .aarch64 and target.result.os.tag == .windows) {
 		c_lib.root_module.addAssemblyFile(b.path("lib/invokeNative_armasm64_simd.s"));
 	} else {

@@ -20,7 +20,7 @@ jobs:
       - uses: mlugg/setup-zig@v2
         with:
           version: ${{ env.VERSION }}
-      - run: zig build release --verbose
+      - run: zig build release
 
       - name: Create release
         env:
