@@ -756,6 +756,8 @@ pub fn addWasmMicroRuntime(
 
 	const c_flags = std.mem.concat(b.allocator, []const u8, &.{&.{"-std=c23", "-fno-strict-aliasing", "-include", wasm_export_h}, flags}) catch unreachable;
 
+	c_lib.installHeadersDirectory(root.path(b, "iwasm/include"), "wasm", .{});
+
     c_lib.root_module.addIncludePath(root.path(b, "iwasm/include"));
 
     c_lib.root_module.addIncludePath(root.path(b, "shared"));
