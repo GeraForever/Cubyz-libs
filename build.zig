@@ -756,8 +756,8 @@ pub fn addWasmMicroRuntime(
 
 	const triple = target.result.zigTriple(b.allocator) catch @panic("OOM");
 
-    const cmake_build_dir = b.cache_root.join(b.allocator, &.{ b.fmt("cmake_build-{s}", .{triple}) });
-	const cmake_install_dir = b.cache_root.join(b.allocator, &.{ b.fmt("cmake_install-{s}", .{triple}) });
+    const cmake_build_dir = try b.cache_root.join(b.allocator, &.{ b.fmt("cmake_build-{s}", .{triple}) });
+	const cmake_install_dir = try b.cache_root.join(b.allocator, &.{ b.fmt("cmake_install-{s}", .{triple}) });
 
 	const system_name = switch (target.result.os.tag) {
 		.windows => "Windows",
