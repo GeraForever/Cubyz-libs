@@ -754,10 +754,17 @@ pub fn addWasmMicroRuntime(
 	// const core = wamr.path("core");
 	// const include = core.path(b, "iwasm/include");
 
-    const cmake_build_dir = b.pathJoin(&.{ b.cache_root.path.?, "cmake_build" });
-    const cmake_install_dir = b.pathJoin(&.{ b.cache_root.path.?, "cmake_install" });
-
 	const triple = target.result.zigTriple(b.allocator) catch @panic("OOM");
+
+    const cmake_build_dir = b.pathJoin(&.{
+		b.cache_root.path.?,
+		b.fmt("cmake_build-{s}", .{triple}),
+	});
+
+	const cmake_install_dir = b.pathJoin(&.{
+		b.cache_root.path.?,
+		b.fmt("cmake_install-{s}", .{triple}),
+	});
 
 	const cmake_app = try b.findProgram(&.{"cmake"}, &.{});
     var cmake_config = b.addSystemCommand(&.{cmake_app});
@@ -769,6 +776,19 @@ pub fn addWasmMicroRuntime(
 		b.fmt("-DCMAKE_INSTALL_PREFIX={s}", .{cmake_install_dir}),
 		b.fmt("-DCMAKE_C_COMPILER=zig;cc;-target;{s}", .{triple}),
 		b.fmt("-DCMAKE_CXX_COMPILER=zig;c++;-target;{s}", .{triple}),
+		b.fmt("-DCMAKE_SYSTEM_NAME={s}", .{
+			switch (target.result.os.tag) {
+				.windows => "Windows",
+				.linux => "Linux",
+				.macos => "Darwin",
+				.freebsd => "FreeBSD",
+				else => @panic("Unsupported CMake target"),
+			},
+		}),
+		b.fmt("-DCMAKE_SYSTEM_PROCESSOR={s}", .{@tagName(target.result.cpu.arch)}),
+
+		"-DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY",
+
 		"-DWAMR_BUILD_INTERP=1",
 		"-DWAMR_BUILD_FAST_INTERP=1",
 		"-DWAMR_BUILD_AOT=0",
