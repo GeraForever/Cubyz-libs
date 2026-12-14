@@ -76,42 +76,52 @@
         .@"wasmtime-aarch64-macos" = .{
             .url = "https://github.com/bytecodealliance/wasmtime/releases/download/v52.0.0-rc.1/wasmtime-v52.0.0-rc.1-aarch64-macos-c-api.tar.xz",
             .hash = "N-V-__8AAEzO1wOj4BlXOw_hlaVBWNZo_zvIG2dlXcdhgxEM",
+            .lazy = true,
         },
         .@"wasmtime-aarch64-linux" = .{
             .url = "https://github.com/bytecodealliance/wasmtime/releases/download/v52.0.0-rc.1/wasmtime-v52.0.0-rc.1-aarch64-linux-c-api.tar.xz",
             .hash = "N-V-__8AAH_FhAU-5QySC7Sqv3om_XuDPAEHKdgn9kxtLyZL",
+            .lazy = true,
         },
         .@"wasmtime-aarch64-windows" = .{
             .url = "https://github.com/bytecodealliance/wasmtime/releases/download/v52.0.0-rc.1/wasmtime-v52.0.0-rc.1-aarch64-windows-c-api.zip",
             .hash = "N-V-__8AAGYxlwXHedJfUnLE1zod-lZOmAPO2BeWqoelxetg",
+            .lazy = true,
         },
         .@"wasmtime-x86_64-macos" = .{
             .url = "https://github.com/bytecodealliance/wasmtime/releases/download/v52.0.0-rc.1/wasmtime-v52.0.0-rc.1-x86_64-macos-c-api.tar.xz",
             .hash = "N-V-__8AAFy9NwSpqUiBITg3zrNKvHMYzyAhStTxKn_XY49e",
+            .lazy = true,
         },
         .@"wasmtime-x86_64-linux" = .{
             .url = "https://github.com/bytecodealliance/wasmtime/releases/download/v52.0.0-rc.1/wasmtime-v52.0.0-rc.1-x86_64-linux-c-api.tar.xz",
             .hash = "N-V-__8AAF1rRAZEacWY-7C3RJqTzBqbTp9WXOfkQv0b02om",
+            .lazy = true,
         },
         .@"wasmtime-x86_64-windows-mingw" = .{
             .url = "https://github.com/bytecodealliance/wasmtime/releases/download/v52.0.0-rc.1/wasmtime-v52.0.0-rc.1-x86_64-mingw-c-api.zip",
             .hash = "N-V-__8AAOcbvwYxA6K3F6rFaPw28YO32aHJPAlLRJfnqs_X",
+            .lazy = true,
         },
         .@"wasmtime-x86_64-windows" = .{
             .url = "https://github.com/bytecodealliance/wasmtime/releases/download/v52.0.0-rc.1/wasmtime-v52.0.0-rc.1-x86_64-windows-c-api.zip",
             .hash = "N-V-__8AAPZvbwYRFcaXc5IDz4JTftzz4LBWb5sGIj-oTmNV",
+            .lazy = true,
         },
         .@"wasmtime-aarch64-linux-musl" = .{
             .url = "https://github.com/bytecodealliance/wasmtime/releases/download/v52.0.0-rc.1/wasmtime-v52.0.0-rc.1-aarch64-musl-c-api.tar.xz",
             .hash = "N-V-__8AALLFUgW98RYhMr6pxMkIFON7b2MoxVoft7ayUo11",
+            .lazy = true,
         },
         .@"wasmtime-x86_64-linux-musl" = .{
             .url = "https://github.com/bytecodealliance/wasmtime/releases/download/v52.0.0-rc.1/wasmtime-v52.0.0-rc.1-x86_64-musl-c-api.tar.xz",
             .hash = "N-V-__8AACaM5AUN8nuQJIsk1TNLbWiN3GHp_EKnsjWQVDZg",
+            .lazy = true,
         },
         .@"wasmtime-aarch64-windows-mingw" = .{
             .url = "https://github.com/GeraForever/wasmtime/releases/download/v52.0.0/wasmtime-v52.0.0-rc.1-aarch64-mingw-c-api.zip",
             .hash = "N-V-__8AAHa72QoXvqplcDAnlEY_-BPDikr3aHuRQZhNRTE9",
+            .lazy = true,
         },
     },
 }

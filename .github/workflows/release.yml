@@ -26,15 +26,6 @@ jobs:
           ZIG_CACHE=$(zig env | sed -n 's/.*\.global_cache_dir = "\([^"]*\)".*/\1/p')
           mkdir -p "$ZIG_CACHE/tmp"
 
-      - name: Test Wasmtime downloads
-        run: |
-          URL="https://github.com/bytecodealliance/wasmtime/releases/download/v52.0.0-rc.1/wasmtime-v52.0.0-rc.1-aarch64-musl-c-api.tar.xz"
-
-          curl -fL --retry 5 --retry-all-errors \
-            -o /tmp/wasmtime.tar.xz "$URL"
-
-          ls -lh /tmp/wasmtime.tar.xz
-
       - run: zig build release
 
       - name: Create release

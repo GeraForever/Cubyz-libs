@@ -760,7 +760,7 @@ pub fn addWasmtime(b: *std.Build, c_lib: *std.Build.Step.Compile, target: std.Bu
 	};
 
 	const name = b.fmt("wasmtime-{s}-{s}", .{arch, os});
-	const dep = b.dependency(name, .{});
+	const dep = b.lazyDependency(name, .{}) orelse return;
 	c_lib.root_module.addIncludePath(dep.path("include"));
 	c_lib.installHeadersDirectory(dep.path("include"), "", .{});
 	const library = switch (target.result.os.tag) {
