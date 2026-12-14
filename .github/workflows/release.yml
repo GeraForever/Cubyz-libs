@@ -21,9 +21,9 @@ jobs:
         with:
           version: ${{ env.VERSION }}
 
-      - name: Prepare Zig cache
+      - name: Prepare zig cache
         run: |
-          ZIG_CACHE=$(zig env ZIG_GLOBAL_CACHE_DIR | tr -d '"')
+          ZIG_CACHE=$(zig env | sed -n 's/.*\.global_cache_dir = "\([^"]*\)".*/\1/p')
           mkdir -p "$ZIG_CACHE/tmp"
 
       - run: zig build release
