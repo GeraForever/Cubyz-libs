@@ -14,12 +14,18 @@ jobs:
     runs-on: macos-latest
     env:
       tag: ${{ github.ref_name }}
+      ZIG_GLOBAL_CACHE_DIR: ${{ runner.temp }}/zig-global-cache
     steps:
       - uses: actions/checkout@v3
       - run: echo "VERSION=$(grep -i "minimum_zig_version" build.zig.zon | cut -d'"' -f2)" >> $GITHUB_ENV
       - uses: mlugg/setup-zig@v2
         with:
           version: ${{ env.VERSION }}
+
+      - name: Prepare Zig cache
+        run: |
+          mkdir -p "$ZIG_GLOBAL_CACHE_DIR/tmp"
+
       - run: zig build release
 
       - name: Create release
