@@ -20,12 +20,6 @@ jobs:
       - uses: mlugg/setup-zig@v2
         with:
           version: ${{ env.VERSION }}
-
-      - name: Prepare zig cache
-        run: |
-          ZIG_CACHE=$(zig env | sed -n 's/.*\.global_cache_dir = "\([^"]*\)".*/\1/p')
-          mkdir -p "$ZIG_CACHE/tmp"
-
       - run: zig build release
 
       - name: Create release
