@@ -23,8 +23,8 @@ jobs:
 
       - name: Prepare zig cache
         run: |
-          CACHE_DIR="$(zig env | python3 -c 'import json,sys; print(json.load(sys.stdin)["global_cache_dir"])')"
-          mkdir -p "$CACHE_DIR/tmp"
+          ZIG_CACHE=$(zig env | sed -n 's/.*\.global_cache_dir = "\([^"]*\)".*/\1/p')
+          mkdir -p "$ZIG_CACHE/tmp"
 
       - run: zig build release --verbose
 
