@@ -25,8 +25,25 @@ jobs:
         run: |
           ZIG_CACHE=$(zig env | sed -n 's/.*\.global_cache_dir = "\([^"]*\)".*/\1/p')
           mkdir -p "$ZIG_CACHE/tmp"
+      
+      - name: Fetch dependencies
+        shell: bash
+        run: |
+          for i in {1..5}; do
+            echo "Dependency fetch attempt $i/5"
 
-      - run: zig build release --verbose
+            if zig build --fetch; then
+              exit 0
+            fi
+
+            if [ "$i" -lt 5 ]; then
+              sleep 5
+            fi
+          done
+
+          exit 1
+
+      - run: zig build release
 
       - name: Create release
         env:
