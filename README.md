@@ -18,5 +18,6 @@ Used to generate precompiled-binaries of the C libraries used in Cubyz:
 - [TF-PSA-Crypto](https://github.com/Mbed-TLS/TF-PSA-Crypto) (used until release artifacts of Mbed-TLS can be used directly)
 - [tinyfiledialogs](https://sourceforge.net/projects/tinyfiledialogs/)
 - [VulkanMemoryAllocator](https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator/)
+- [wasmtime](https://github.com/bytecodealliance/wasmtime/)
 
 Issues are tracked on the [main repository](https://github.com/PixelGuys/Cubyz).

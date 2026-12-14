@@ -743,6 +743,60 @@ pub fn addFileDialog(b: *std.Build, c_lib: *std.Build.Step.Compile, flags: []con
 	c_lib.root_module.addCSourceFile(.{.file = tinyfiledialogs.path("tinyfiledialogs.c"), .flags = flags});
 }
 
+pub fn addWasmtime(b: *std.Build, c_lib: *std.Build.Step.Compile, target: std.Build.ResolvedTarget) void {
+	const arch = @tagName(target.result.cpu.arch);
+	const os = switch (target.result.os.tag) {
+		.windows => switch (target.result.abi) {
+			.gnu => "windows-mingw",
+			.msvc => "windows",
+			else => @panic("Unsupported windows abi"),
+		},
+		.linux => switch (target.result.abi) {
+			.gnu => "linux",
+			.musl => "linux-musl",
+			else => @panic("Unsupported linux abi"),
+		},
+    	else => |os| @tagName(os),
+	};
+
+	const name = b.fmt("wasmtime-{s}-{s}", .{arch, os});
+	const dep = b.dependency(name, .{});
+	c_lib.root_module.addIncludePath(dep.path("include"));
+	c_lib.installHeadersDirectory(dep.path("include"), "", .{});
+	const library = switch (target.result.os.tag) {
+		.windows => switch (target.result.abi) {
+			.gnu => "libwasmtime.a",
+			.msvc => "wasmtime.lib",
+			else => unreachable,
+		},
+		.linux, .macos => "libwasmtime.a",
+		else => unreachable,
+	};
+
+	const raw_wasmtime_lib = dep.path(b.fmt("lib/{s}", .{library}));
+
+	const strip_tool = b.addExecutable(.{
+		.name = "strip_builtins",
+		.root_module = b.createModule(.{
+			.root_source_file = b.path("tools/strip_builtins.zig"),
+			.target = b.graph.host,
+			.optimize = .ReleaseFast,
+		}),
+	});
+
+	const strip_step = b.addRunArtifact(strip_tool);
+	strip_step.addArg(b.graph.zig_exe);
+	strip_step.addFileArg(raw_wasmtime_lib);
+	const clean_wasmtime_lib = strip_step.addOutputFileArg(library);
+
+	const wasmtimeInstall = b.addInstallFile(
+		clean_wasmtime_lib,
+		b.fmt("lib/{s}/{s}", .{ c_lib.name, library }),
+	);
+
+	c_lib.step.dependOn(&wasmtimeInstall.step);
+}
+
 pub inline fn addHeaderOnlyLibs(b: *std.Build, c_lib: *std.Build.Step.Compile, flags: []const []const u8) void {
 	const cgltf = b.dependency("cgltf", .{});
 	const stb = b.dependency("stb", .{});
@@ -801,6 +855,7 @@ pub inline fn makeCubyzLibs(b: *std.Build, step: *std.Build.Step, name: []const 
 	try addGLFWSources(b, c_lib, target, flags);
 	addMbedTls(b, c_lib, flags);
 	addFileDialog(b, c_lib, flags);
+	addWasmtime(b, c_lib, target);
 	c_lib.root_module.addCSourceFile(.{.file = b.path("lib/gl.c"), .flags = flags});
 
 	// NOTE(blackedout): See the above glad comment
