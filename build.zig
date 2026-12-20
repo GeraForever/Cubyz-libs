@@ -2,14 +2,16 @@ const std = @import("std");
 const builtin = @import("builtin");
 
 const targets: []const std.Target.Query = &.{
-	// NB: some of these targets don't build yet in Cubyz, but are
-	// included for completion's sake
-	.{.cpu_arch = .aarch64, .os_tag = .macos},
-	.{.cpu_arch = .aarch64, .os_tag = .linux},
-	.{.cpu_arch = .aarch64, .os_tag = .windows},
-	.{.cpu_arch = .x86_64, .os_tag = .macos},
-	.{.cpu_arch = .x86_64, .os_tag = .linux},
-	.{.cpu_arch = .x86_64, .os_tag = .windows},
+    .{ .cpu_arch = .aarch64, .os_tag = .macos },
+    .{ .cpu_arch = .x86_64, .os_tag = .macos },
+    .{ .cpu_arch = .aarch64, .os_tag = .linux, .abi = .gnu },
+    .{ .cpu_arch = .x86_64, .os_tag = .linux, .abi = .gnu },
+    .{ .cpu_arch = .aarch64, .os_tag = .linux, .abi = .musl },
+    .{ .cpu_arch = .x86_64, .os_tag = .linux, .abi = .musl },
+    .{ .cpu_arch = .aarch64, .os_tag = .windows, .abi = .gnu },
+    .{ .cpu_arch = .x86_64, .os_tag = .windows, .abi = .gnu },
+    .{ .cpu_arch = .aarch64, .os_tag = .windows, .abi = .msvc },
+    .{ .cpu_arch = .x86_64, .os_tag = .windows, .abi = .msvc },
 };
 
 fn addPackageCSourceFiles(exe: *std.Build.Step.Compile, dep: *std.Build.Dependency, files: []const []const u8, flags: []const []const u8) void {
@@ -895,6 +897,10 @@ fn packageFunction(step: *std.Build.Step, options: std.Build.Step.MakeOptions) a
 	defer io.deinit();
 	try runChild(step, io.io(), base ++ .{"zig-out/cubyz_deps_x86_64-windows-gnu.tar.gz", "zig-out/lib/cubyz_deps_x86_64-windows-gnu.lib", "zig-out/lib/cubyz_deps_x86_64-windows-gnu"});
 	try runChild(step, io.io(), base ++ .{"zig-out/cubyz_deps_aarch64-windows-gnu.tar.gz", "zig-out/lib/cubyz_deps_aarch64-windows-gnu.lib", "zig-out/lib/cubyz_deps_aarch64-windows-gnu"});
+	try runChild(step, io.io(), base ++ .{"zig-out/cubyz_deps_x86_64-windows-msvc.tar.gz", "zig-out/lib/cubyz_deps_x86_64-windows-msvc.lib", "zig-out/lib/cubyz_deps_x86_64-windows-msvc"});
+	try runChild(step, io.io(), base ++ .{"zig-out/cubyz_deps_aarch64-windows-msvc.tar.gz", "zig-out/lib/cubyz_deps_aarch64-windows-msvc.lib", "zig-out/lib/cubyz_deps_aarch64-windows-msvc"});
+	try runChild(step, io.io(), base ++ .{"zig-out/cubyz_deps_x86_64-linux-gnu.tar.gz", "zig-out/lib/libcubyz_deps_x86_64-linux-gnu.a", "zig-out/lib/cubyz_deps_x86_64-linux-gnu"});
+	try runChild(step, io.io(), base ++ .{"zig-out/cubyz_deps_aarch64-linux-gnu.tar.gz", "zig-out/lib/libcubyz_deps_aarch64-linux-gnu.a", "zig-out/lib/cubyz_deps_aarch64-linux-gnu"});
 	try runChild(step, io.io(), base ++ .{"zig-out/cubyz_deps_x86_64-linux-musl.tar.gz", "zig-out/lib/libcubyz_deps_x86_64-linux-musl.a", "zig-out/lib/cubyz_deps_x86_64-linux-musl"});
 	try runChild(step, io.io(), base ++ .{"zig-out/cubyz_deps_aarch64-linux-musl.tar.gz", "zig-out/lib/libcubyz_deps_aarch64-linux-musl.a", "zig-out/lib/cubyz_deps_aarch64-linux-musl"});
 	try runChild(step, io.io(), base ++ .{"zig-out/cubyz_deps_x86_64-macos-none.tar.gz", "zig-out/lib/libcubyz_deps_x86_64-macos-none.a", "zig-out/lib/cubyz_deps_x86_64-macos-none"});
