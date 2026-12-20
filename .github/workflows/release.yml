@@ -26,92 +26,25 @@ jobs:
           ZIG_CACHE=$(zig env | sed -n 's/.*\.global_cache_dir = "\([^"]*\)".*/\1/p')
           mkdir -p "$ZIG_CACHE/tmp"
 
-      
-      - name: Download and cache Wasmtime dependencies
+      - name: Install Rust and cargo-zigbuild
         shell: bash
         run: |
           set -euo pipefail
 
-          mkdir -p wasmtime-downloads
+          rustup update nightly
+          rustup default nightly
 
-          download_and_fetch() {
-            local name="$1"
-            local url="$2"
-            local expected_hash="$3"
-            local file="wasmtime-downloads/$name"
+          cargo +nightly install --locked cargo-zigbuild
 
-            echo "Downloading $name"
+          rustup target add \
+            x86_64-unknown-linux-musl \
+            aarch64-unknown-linux-musl \
+            x86_64-apple-darwin \
+            aarch64-apple-darwin \
+            x86_64-pc-windows-gnu \
+            aarch64-pc-windows-gnullvm
 
-            curl -fL \
-              --retry 5 \
-              --retry-all-errors \
-              --retry-delay 3 \
-              "$url" \
-              -o "$file"
-
-            echo "Importing $name into Zig cache"
-
-            actual_hash="$(zig fetch "$file")"
-
-            if [[ "$actual_hash" != "$expected_hash" ]]; then
-              echo "HASH MISMATCH for $name"
-              echo "Expected: $expected_hash"
-              echo "Actual:   $actual_hash"
-              exit 1
-            fi
-
-            echo "$name verified and cached"
-          }
-
-          download_and_fetch \
-            wasmtime-aarch64-macos.tar.xz \
-            https://github.com/bytecodealliance/wasmtime/releases/download/v52.0.0-rc.1/wasmtime-v52.0.0-rc.1-aarch64-macos-c-api.tar.xz \
-            N-V-__8AAEzO1wOj4BlXOw_hlaVBWNZo_zvIG2dlXcdhgxEM
-
-          download_and_fetch \
-            wasmtime-aarch64-linux.tar.xz \
-            https://github.com/bytecodealliance/wasmtime/releases/download/v52.0.0-rc.1/wasmtime-v52.0.0-rc.1-aarch64-linux-c-api.tar.xz \
-            N-V-__8AAH_FhAU-5QySC7Sqv3om_XuDPAEHKdgn9kxtLyZL
-
-          download_and_fetch \
-            wasmtime-aarch64-windows.zip \
-            https://github.com/bytecodealliance/wasmtime/releases/download/v52.0.0-rc.1/wasmtime-v52.0.0-rc.1-aarch64-windows-c-api.zip \
-            N-V-__8AAGYxlwXHedJfUnLE1zod-lZOmAPO2BeWqoelxetg
-
-          download_and_fetch \
-            wasmtime-x86_64-macos.tar.xz \
-            https://github.com/bytecodealliance/wasmtime/releases/download/v52.0.0-rc.1/wasmtime-v52.0.0-rc.1-x86_64-macos-c-api.tar.xz \
-            N-V-__8AAFy9NwSpqUiBITg3zrNKvHMYzyAhStTxKn_XY49e
-
-          download_and_fetch \
-            wasmtime-x86_64-linux.tar.xz \
-            https://github.com/bytecodealliance/wasmtime/releases/download/v52.0.0-rc.1/wasmtime-v52.0.0-rc.1-x86_64-linux-c-api.tar.xz \
-            N-V-__8AAF1rRAZEacWY-7C3RJqTzBqbTp9WXOfkQv0b02om
-
-          download_and_fetch \
-            wasmtime-x86_64-windows-mingw.zip \
-            https://github.com/bytecodealliance/wasmtime/releases/download/v52.0.0-rc.1/wasmtime-v52.0.0-rc.1-x86_64-mingw-c-api.zip \
-            N-V-__8AAOcbvwYxA6K3F6rFaPw28YO32aHJPAlLRJfnqs_X
-
-          download_and_fetch \
-            wasmtime-x86_64-windows.zip \
-            https://github.com/bytecodealliance/wasmtime/releases/download/v52.0.0-rc.1/wasmtime-v52.0.0-rc.1-x86_64-windows-c-api.zip \
-            N-V-__8AAPZvbwYRFcaXc5IDz4JTftzz4LBWb5sGIj-oTmNV
-
-          download_and_fetch \
-            wasmtime-aarch64-linux-musl.tar.xz \
-            https://github.com/bytecodealliance/wasmtime/releases/download/v52.0.0-rc.1/wasmtime-v52.0.0-rc.1-aarch64-musl-c-api.tar.xz \
-            N-V-__8AALLFUgW98RYhMr6pxMkIFON7b2MoxVoft7ayUo11
-
-          download_and_fetch \
-            wasmtime-x86_64-linux-musl.tar.xz \
-            https://github.com/bytecodealliance/wasmtime/releases/download/v52.0.0-rc.1/wasmtime-v52.0.0-rc.1-x86_64-musl-c-api.tar.xz \
-            N-V-__8AACaM5AUN8nuQJIsk1TNLbWiN3GHp_EKnsjWQVDZg
-
-          download_and_fetch \
-            wasmtime-aarch64-windows-mingw.zip \
-            https://github.com/GeraForever/wasmtime/releases/download/v52.0.0/wasmtime-v52.0.0-rc.1-aarch64-mingw-c-api.zip \
-            N-V-__8AAHa72QoXvqplcDAnlEY_-BPDikr3aHuRQZhNRTE9
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
 
       - name: Build release
         run: zig build release

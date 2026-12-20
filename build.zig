@@ -744,57 +744,104 @@ pub fn addFileDialog(b: *std.Build, c_lib: *std.Build.Step.Compile, flags: []con
 }
 
 pub fn addWasmtime(b: *std.Build, c_lib: *std.Build.Step.Compile, target: std.Build.ResolvedTarget) void {
-	const arch = @tagName(target.result.cpu.arch);
-	const os = switch (target.result.os.tag) {
-		.windows => switch (target.result.abi) {
-			.gnu => "windows-mingw",
-			.msvc => "windows",
-			else => @panic("Unsupported windows abi"),
+    const wasmtime = b.dependency("wasmtime", .{});
+
+	const rust_target = switch (target.result.os.tag) {
+		.linux => switch (target.result.cpu.arch) {
+			.x86_64 => "x86_64-unknown-linux-musl",
+			.aarch64 => "aarch64-unknown-linux-musl",
+			else => @panic("Unsupported architecture"),
 		},
-		.linux => switch (target.result.abi) {
-			.gnu => "linux",
-			.musl => "linux-musl",
-			else => @panic("Unsupported linux abi"),
+		.macos => switch (target.result.cpu.arch) {
+			.x86_64 => "x86_64-apple-darwin",
+			.aarch64 => "aarch64-apple-darwin",
+			else => @panic("Unsupported architecture"),
 		},
-    	else => |os| @tagName(os),
+		.windows => switch (target.result.cpu.arch) {
+			.x86_64 => "x86_64-pc-windows-gnu",
+			.aarch64 => "aarch64-pc-windows-gnullvm",
+			else => @panic("Unsupported architecture"),
+		},
+		else => @panic("Unsupported OS"),
 	};
 
-	const name = b.fmt("wasmtime-{s}-{s}", .{arch, os});
-	const dep = b.dependency(name, .{});
-	c_lib.root_module.addIncludePath(dep.path("include"));
-	c_lib.installHeadersDirectory(dep.path("include"), "", .{});
-	const library = switch (target.result.os.tag) {
-		.windows => switch (target.result.abi) {
-			.gnu => "libwasmtime.a",
-			.msvc => "wasmtime.lib",
-			else => unreachable,
-		},
-		.linux, .macos => "libwasmtime.a",
-		else => unreachable,
-	};
+	const is_msvc = target.result.os.tag == .windows and target.result.abi == .msvc;
+	const lib_filename = if (is_msvc) "wasmtime.lib" else "libwasmtime.a";
 
-	const raw_wasmtime_lib = dep.path(b.fmt("lib/{s}", .{library}));
-
-	const strip_tool = b.addExecutable(.{
-		.name = "strip_builtins",
-		.root_module = b.createModule(.{
-			.root_source_file = b.path("tools/strip_builtins.zig"),
-			.target = b.graph.host,
-			.optimize = .ReleaseFast,
-		}),
+	const cargo = b.addSystemCommand(&.{
+		"cargo",
+		"+nightly",
+		"zigbuild",
+		"--package",
+		"wasmtime-c-api",
+		"--release",
+		"--locked",
+		"--target",
 	});
+	cargo.addArg(rust_target);
+	cargo.setCwd(wasmtime.path(""));
+	cargo.setEnvironmentVariable("CARGO_PROFILE_RELEASE_CODEGEN_UNITS", "1");
+	cargo.setEnvironmentVariable("CARGO_PROFILE_RELEASE_LTO", "fat");
+	cargo.setEnvironmentVariable("CARGO_PROFILE_RELEASE_STRIP", "debuginfo");
+	cargo.setEnvironmentVariable("CARGO_PROFILE_RELEASE_DEBUG", "0");
+	cargo.setEnvironmentVariable("RUSTFLAGS", "-Z function-sections=no");
 
-	const strip_step = b.addRunArtifact(strip_tool);
-	strip_step.addArg(b.graph.zig_exe);
-	strip_step.addFileArg(raw_wasmtime_lib);
-	const clean_wasmtime_lib = strip_step.addOutputFileArg(library);
-
-	const wasmtimeInstall = b.addInstallFile(
-		clean_wasmtime_lib,
-		b.fmt("lib/{s}/{s}", .{ c_lib.name, library }),
+	const library = b.fmt(
+		"target/{s}/release/{s}",
+		.{ rust_target, lib_filename },
 	);
 
+	const install = b.addInstallFile(
+		wasmtime.path(library),
+		b.fmt("lib/{s}/{s}", .{ c_lib.name, lib_filename }),
+	);
+
+	install.step.dependOn(&cargo.step);
+	c_lib.step.dependOn(&install.step);
+
+	const wasmtimeInstall = b.addInstallFile(
+		wasmtime.path(library),
+		b.fmt("lib/{s}/{s}", .{ c_lib.name, lib_filename }),
+	);
+
+	wasmtimeInstall.step.dependOn(&cargo.step);
 	c_lib.step.dependOn(&wasmtimeInstall.step);
+
+	const conf_h = b.addConfigHeader(.{
+		.style = .{ .cmake = wasmtime.path("crates/c-api/include/wasmtime/conf.h.in") },
+		.include_path = "wasmtime/conf.h",
+	}, .{
+		.WASMTIME_FEATURE_PROFILING = 1,
+		.WASMTIME_FEATURE_WAT = 1,
+		.WASMTIME_FEATURE_CACHE = 1,
+		.WASMTIME_FEATURE_PARALLEL_COMPILATION = 1,
+		.WASMTIME_FEATURE_WASI = 1,
+		.WASMTIME_FEATURE_LOGGING = 1,
+		.WASMTIME_FEATURE_DISABLE_LOGGING = null,
+		.WASMTIME_FEATURE_COREDUMP = 1,
+		.WASMTIME_FEATURE_ADDR2LINE = 1,
+		.WASMTIME_FEATURE_DEMANGLE = 1,
+		.WASMTIME_FEATURE_THREADS = 1,
+		.WASMTIME_FEATURE_GC = 1,
+		.WASMTIME_FEATURE_GC_DRC = 1,
+		.WASMTIME_FEATURE_GC_NULL = 1,
+		.WASMTIME_FEATURE_ASYNC = 1,
+		.WASMTIME_FEATURE_CRANELIFT = 1,
+		.WASMTIME_FEATURE_WINCH = 1,
+		.WASMTIME_FEATURE_DEBUG_BUILTINS = 1,
+		.WASMTIME_FEATURE_POOLING_ALLOCATOR = 1,
+		.WASMTIME_FEATURE_COMPONENT_MODEL = 1,
+		.WASMTIME_FEATURE_PULLEY = 1,
+		.WASMTIME_FEATURE_ALL_ARCH = 1,
+	});
+
+	c_lib.root_module.addIncludePath(wasmtime.path("crates/c-api/include"));
+	c_lib.root_module.addIncludePath(conf_h.getOutputDir());
+
+	c_lib.installHeadersDirectory(wasmtime.path("crates/c-api/include"), "", .{
+		.exclude_extensions = &.{".in"},
+	});
+	c_lib.installHeadersDirectory(conf_h.getOutputDir(), "", .{});
 }
 
 pub inline fn addHeaderOnlyLibs(b: *std.Build, c_lib: *std.Build.Step.Compile, flags: []const []const u8) void {
