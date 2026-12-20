@@ -36,6 +36,8 @@ jobs:
 
           cargo +nightly install --locked cargo-zigbuild
 
+          rustup component add rust-src
+
           rustup target add \
             x86_64-unknown-linux-musl \
             aarch64-unknown-linux-musl \

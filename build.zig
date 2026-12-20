@@ -779,12 +779,19 @@ pub fn addWasmtime(b: *std.Build, c_lib: *std.Build.Step.Compile, target: std.Bu
 		"--target",
 	});
 	cargo.addArg(rust_target);
+	if (target.result.os.tag == .windows and target.result.cpu.arch == .aarch64) {
+		cargo.addArgs(&.{ "-Z", "build-std=core,alloc,std,panic_abort" });
+	}
 	cargo.setCwd(wasmtime.path(""));
-	cargo.setEnvironmentVariable("CARGO_PROFILE_RELEASE_CODEGEN_UNITS", "1");
-	cargo.setEnvironmentVariable("CARGO_PROFILE_RELEASE_LTO", "fat");
+	cargo.setEnvironmentVariable("CARGO_PROFILE_RELEASE_CODEGEN_UNITS", "16");
+	cargo.setEnvironmentVariable("CARGO_PROFILE_RELEASE_LTO", "thin");
 	cargo.setEnvironmentVariable("CARGO_PROFILE_RELEASE_STRIP", "debuginfo");
 	cargo.setEnvironmentVariable("CARGO_PROFILE_RELEASE_DEBUG", "0");
-	cargo.setEnvironmentVariable("RUSTFLAGS", "-Z function-sections=no");
+	const rustflags = if (target.result.os.tag == .windows and target.result.cpu.arch == .aarch64)
+		"-Z function-sections=no -C target-feature=-outline-atomics"
+	else
+		"-Z function-sections=no";
+	cargo.setEnvironmentVariable("RUSTFLAGS", rustflags);
 
 	const library = b.fmt(
 		"target/{s}/release/{s}",
@@ -798,14 +805,6 @@ pub fn addWasmtime(b: *std.Build, c_lib: *std.Build.Step.Compile, target: std.Bu
 
 	install.step.dependOn(&cargo.step);
 	c_lib.step.dependOn(&install.step);
-
-	const wasmtimeInstall = b.addInstallFile(
-		wasmtime.path(library),
-		b.fmt("lib/{s}/{s}", .{ c_lib.name, lib_filename }),
-	);
-
-	wasmtimeInstall.step.dependOn(&cargo.step);
-	c_lib.step.dependOn(&wasmtimeInstall.step);
 
 	const conf_h = b.addConfigHeader(.{
 		.style = .{ .cmake = wasmtime.path("crates/c-api/include/wasmtime/conf.h.in") },
